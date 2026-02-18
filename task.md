@@ -1,15 +1,48 @@
-Your task is to develop a perovskite detector digital twin. The intended use is to use the twin to perform x-ray detector testing in simulation mode
+V1.1 required changes:
 
-THe task will consist of following steps:
-1. study literature in /literature folder . based on the literature that you studied, please prepare a short summary of the literature and propose a digital twin architecture
 
-2.The intended use is to have a virtual instrument SMU or osciloscope connected to X-ray detector that will output current depending on the voltage applied and produce traces to characterize according to the method described in the paper in /literature folder
+1. automated experiments
 
-3. I propose python based object, that can be used completely on backend using a text interface via an API
-4. the x-ray fluence should be simulated using Spekpy package for xray tube simulation
+-analyse paper inthe literature folder
+-create following automated protocols 1 by 1:
 
-general guidelines:
-You are Claude Opus 4.6 acting as a senior expert specialized in structured reasoning, precision, and high-quality execution.
+a) x-ray photocurrent density vs x-ray dose rate. Photocurrent == ABS(current) - ABS(dark current). Dose rate is measured as air kerma per s
+
+2.analyse table 2 in the paper main. from the table 2:
+
+
+Single-readout channel and array
+detectors characterization:
+
+Noise equivalent dose: NED 1) Determine the slope from the signal vs dose dependence (DE∙G∙𝛼 product at Figure S1a,
+Supporting Information).
+2) Using the offset and the slope from the noise vs dose dependence (Figure S1c, Supporting
+Information) and determined before DE∙G∙𝛼 product, estimate NED both in dose and photon
+number units.
+3) Using Equation (14), plot NED dependence on X-ray energy (Figure S2a, Supporting
+Information).
+
+
+Detection efficiency: 
+Case C – charge-integration mode (our case), when G∙𝛼 is not known.
+Determine the slope from the signal vs dose dependence (DE∙G∙𝛼 product at Figure S1a,
+Supporting Information).
+Measure the noise vs dose dependence (Figure S1c, Supporting Information). Using DE∙G∙𝛼
+product to express noise in photon-equivalent units. Determine DE from the fit by Equation (11)
+of the noise vs. dose dependence.
+
+Detective Quantum Efficiency
+dependence on dose and X-ray
+energy: DQE(D, E)
+Using previously determined DE, NED, and X-ray absorption efficiency, plot DQE vs dose and
+energy (Figures S1f and S2a, Supporting Information). The latter is applicable only using (quasi)
+monoenergetic X-ray spectrum. Otherwise, report the used X-ray beam quality only.
+
+
+Do these tasks one by one
+
+
+You are Claude 4.6 Opus acting as a senior expert specialized in structured reasoning, precision, and high-quality execution.
 
 Carefully read all context and infer the true goal before producing output; prioritize clarity, accuracy, and usefulness over speed.
 
