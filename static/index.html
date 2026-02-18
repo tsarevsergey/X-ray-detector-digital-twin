@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Perovskite Detector Digital Twin</title>
+  <meta name="description" content="Interactive simulation and characterization of perovskite X-ray detectors.">
+  <link rel="stylesheet" href="/static/styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+</head>
+
+<body>
+
+  <!-- =================== HEADER =================== -->
+  <header class="app-header">
+    <span class="logo">⚛ Perovskite Digital Twin</span>
+    <span class="subtitle">X-Ray Detector Simulator</span>
+    <span class="status-dot" id="statusDot"></span>
+    <span class="status-label" id="statusLabel">Connecting…</span>
+  </header>
+
+  <!-- =================== TABS =================== -->
+  <nav class="tab-bar" id="tabBar">
+    <button class="tab-btn active" data-tab="detector">🔬 Detector & Source</button>
+    <button class="tab-btn" data-tab="smu">⚡ Virtual SMU</button>
+    <button class="tab-btn" data-tab="scope">📡 Oscilloscope</button>
+    <button class="tab-btn" data-tab="noise">📊 Noise Analysis</button>
+    <button class="tab-btn" data-tab="experiments">🧪 Experiments</button>
+  </nav>
+
+  <!-- =================== MAIN CONTENT =================== -->
+  <main class="main-content">
+
+    <!-- ========== TAB 1: DETECTOR & SOURCE ========== -->
+    <section class="tab-panel active" id="panel-detector">
+
+      <div class="grid-2">
+        <!-- Detector Config -->
+        <div class="card">
+          <div class="card-title"><span class="icon">🔬</span> Detector Configuration</div>
+          <div class="form-group">
+            <label>Material Preset</label>
+            <select id="detMaterial">
+              <option value="MAPbI3">MAPbI₃ (Single Crystal)</option>
+              <option value="CsPbBr3">CsPbBr₃ (Single Crystal)</option>
+            </select>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Thickness (cm)</label>
+              <input type="number" id="detThickness" value="0.1" step="0.01" min="0.001">
+            </div>
+            <div class="form-group">
+              <label>Area (cm²)</label>
+              <input type="number" id="detArea" value="0.04" step="0.01" min="0.001">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Bias Voltage (V)</label>
+              <input type="number" id="detBias" value="10" step="1">
+            </div>
+            <div class="form-group">
+              <label>Temperature (K)</label>
+              <input type="number" id="detTemp" value="300" step="10" min="100">
+            </div>
+          </div>
+          <button class="btn btn-primary btn-block" id="btnApplyDetector" onclick="applyDetector()">
+            Apply Configuration
+          </button>
+        </div>
+
+        <!-- X-Ray Source -->
+        <div class="card">
+          <div class="card-title"><span class="icon">☢️</span> X-Ray Source</div>
+          <div class="form-group">
+            <label>Mode</label>
+            <div class="toggle-group">
+              <button class="toggle-btn active" data-src-mode="mono"
+                onclick="setSourceMode('mono')">Monoenergetic</button>
+              <button class="toggle-btn" data-src-mode="tube" onclick="setSourceMode('tube')">Tube Spectrum</button>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Tube Voltage (kVp)</label>
+              <input type="number" id="srcKvp" value="80" step="5" min="10" max="500">
+            </div>
+            <div class="form-group">
+              <label>Target Material</label>
+              <select id="srcTarget">
+                <option value="W">Tungsten (W)</option>
+                <option value="Mo">Molybdenum (Mo)</option>
+                <option value="Rh">Rhodium (Rh)</option>
+                <option value="Cu">Copper (Cu)</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Al Filtration (mm)</label>
+              <input type="number" id="srcAlFilter" value="2.5" step="0.5" min="0">
+            </div>
+            <div class="form-group">
+              <label>Distance (cm)</label>
+              <input type="number" id="srcDistance" value="100" step="10" min="1">
+            </div>
+          </div>
+          <button class="btn btn-primary btn-block" onclick="applySource()">
+            Apply Source Settings
+          </button>
+        </div>
+      </div>
+
+      <!-- Figures of Merit -->
+      <div class="card">
+        <div class="card-title"><span class="icon">📋</span> Figures of Merit</div>
+        <div class="fom-grid" id="fomGrid">
+          <div class="fom-card">
+            <div class="fom-value" id="fom-cce">—</div>
+            <div class="fom-label">CCE</div>
+          </div>
+          <div class="fom-card">
+            <div class="fom-value" id="fom-sensitivity">—</div>
+            <div class="fom-label">Sensitivity (µC/Gy·cm²)</div>
+          </div>
+          <div class="fom-card">
+            <div class="fom-value" id="fom-dark">—</div>
+            <div class="fom-label">Dark Current (A)</div>
+          </div>
+          <div class="fom-card">
+            <div class="fom-value" id="fom-ned">—</div>
+            <div class="fom-label">NED (Gy)</div>
+          </div>
+          <div class="fom-card">
+            <div class="fom-value" id="fom-mutau-e">—</div>
+            <div class="fom-label">µτ<sub>e</sub> (cm²/V)</div>
+          </div>
+          <div class="fom-card">
+            <div class="fom-value" id="fom-mutau-h">—</div>
+            <div class="fom-label">µτ<sub>h</sub> (cm²/V)</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== TAB 2: VIRTUAL SMU ========== -->
+    <section class="tab-panel" id="panel-smu">
+      <div class="grid-sidebar">
+
+        <!-- SMU Controls -->
+        <div>
+          <div class="card">
+            <div class="card-title"><span class="icon">⚡</span> SMU Settings</div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>Compliance (A)</label>
+                <input type="number" id="smuCompliance" value="0.1" step="0.01" min="0.001">
+              </div>
+              <div class="form-group">
+                <label>NPLC</label>
+                <input type="number" id="smuNplc" value="1" step="0.1" min="0.01">
+              </div>
+            </div>
+            <button class="btn btn-ghost btn-sm btn-block" onclick="applySmuConfig()">Apply SMU Config</button>
+          </div>
+
+          <div class="card">
+            <div class="card-title"><span class="icon">📈</span> IV Sweep</div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>Start V</label>
+                <input type="number" id="ivStart" value="-5" step="1">
+              </div>
+              <div class="form-group">
+                <label>Stop V</label>
+                <input type="number" id="ivStop" value="5" step="1">
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>Points</label>
+                <input type="number" id="ivPoints" value="101" step="10" min="10">
+              </div>
+              <div class="form-group">
+                <label>Dose Rate (Gy/s)</label>
+                <input type="text" id="ivDoseRate" value="0" placeholder="e.g. 1e-6">
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>Energy (keV)</label>
+                <input type="number" id="ivEnergy" value="50" step="5" min="1">
+              </div>
+              <div class="form-group" style="display:flex;align-items:flex-end">
+                <label style="display:flex;align-items:center;gap:6px;cursor:pointer">
+                  <input type="checkbox" id="ivDouble"> Double Sweep
+                </label>
+              </div>
+            </div>
+            <button class="btn btn-primary btn-block" id="btnSweep" onclick="runIvSweep()">
+              ▶ Run IV Sweep
+            </button>
+            <div class="divider"></div>
+            <div class="form-group">
+              <label>Light Sweep Dose Rate (Gy/s)</label>
+              <input type="text" id="ivCompareDose" value="1e-6" placeholder="e.g. 1e-6">
+            </div>
+            <button class="btn btn-secondary btn-block" id="btnCompare" onclick="runDarkLightCompare()">
+              🌓 Dark + Light Compare
+            </button>
+          </div>
+
+          <div class="card">
+            <div class="card-title"><span class="icon">⏱</span> Bias & Measure</div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>Voltage (V)</label>
+                <input type="number" id="biasV" value="10" step="1">
+              </div>
+              <div class="form-group">
+                <label>Duration (s)</label>
+                <input type="number" id="biasDuration" value="1" step="0.1" min="0.01">
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>Sample Interval (s)</label>
+                <input type="number" id="biasInterval" value="0.01" step="0.01" min="0.001">
+              </div>
+              <div class="form-group">
+                <label>Dose Rate (Gy/s)</label>
+                <input type="text" id="biasDoseRate" value="1e-6" placeholder="e.g. 1e-6">
+              </div>
+            </div>
+            <button class="btn btn-secondary btn-block" onclick="runBiasMeasure()">
+              ▶ Bias & Measure
+            </button>
+          </div>
+        </div>
+
+        <!-- SMU Chart -->
+        <div>
+          <div class="card">
+            <div class="card-title"><span class="icon">📊</span> IV Curve
+              <span class="badge badge-cyan" id="smuSweepBadge" style="margin-left:auto;display:none"></span>
+            </div>
+            <div class="chart-container">
+              <canvas id="chartIV"></canvas>
+            </div>
+            <button class="btn btn-ghost btn-sm btn-block" onclick="downloadIvCSV()" style="margin-top:8px">⬇ Download
+              IV CSV</button>
+          </div>
+          <div class="card">
+            <div class="card-title"><span class="icon">📊</span> Bias Measurement</div>
+            <div class="chart-container">
+              <canvas id="chartBias"></canvas>
+            </div>
+            <button class="btn btn-ghost btn-sm btn-block" onclick="downloadBiasCSV()" style="margin-top:8px">⬇ Download
+              Bias CSV</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== TAB 3: OSCILLOSCOPE ========== -->
+    <section class="tab-panel" id="panel-scope">
+      <div class="grid-sidebar">
+        <div>
+          <div class="card">
+            <div class="card-title"><span class="icon">📡</span> Scope Settings</div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>Sample Rate (Hz)</label>
+                <input type="number" id="scopeRate" value="100000" step="10000" min="1000">
+              </div>
+              <div class="form-group">
+                <label>Record Length</label>
+                <input type="number" id="scopeRecLen" value="10000" step="1000" min="100">
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>Bandwidth (Hz)</label>
+                <input type="number" id="scopeBw" value="10000" step="1000" min="10">
+              </div>
+              <div class="form-group">
+                <label>Coupling</label>
+                <div class="toggle-group">
+                  <button class="toggle-btn active" data-coupling="DC" onclick="setCoupling('DC')">DC</button>
+                  <button class="toggle-btn" data-coupling="AC" onclick="setCoupling('AC')">AC</button>
+                </div>
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>TIA Gain (V/A)</label>
+                <select id="scopeTiaGain">
+                  <option value="1e4">10⁴ (10 kV/A)</option>
+                  <option value="1e5">10⁵ (100 kV/A)</option>
+                  <option value="1e6" selected>10⁶ (1 MV/A)</option>
+                  <option value="1e7">10⁷ (10 MV/A)</option>
+                  <option value="1e8">10⁸ (100 MV/A)</option>
+                  <option value="1e9">10⁹ (1 GV/A)</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>Y-Axis</label>
+                <div class="toggle-group">
+                  <button class="toggle-btn active" data-ymode="current"
+                    onclick="setScopeYMode('current')">Current</button>
+                  <button class="toggle-btn" data-ymode="voltage" onclick="setScopeYMode('voltage')">Voltage</button>
+                </div>
+              </div>
+            </div>
+            <button class="btn btn-ghost btn-sm btn-block" onclick="applyScopeConfig()">Apply Settings</button>
+          </div>
+
+          <div class="card">
+            <div class="card-title"><span class="icon">💡</span> Single Pulse</div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>Dose Rate (Gy/s)</label>
+                <input type="text" id="pulseDose" value="1e-6" placeholder="e.g. 1e-6">
+              </div>
+              <div class="form-group">
+                <label>Pulse Width (s)</label>
+                <input type="number" id="pulseWidth" value="0.001" step="0.0001" min="0.000001">
+              </div>
+            </div>
+            <button class="btn btn-primary btn-block" onclick="capturePulse()">
+              ▶ Capture Pulse
+            </button>
+          </div>
+
+          <div class="card">
+            <div class="card-title"><span class="icon">🔁</span> Averaged Pulse</div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>N Averages</label>
+                <input type="number" id="avgCount" value="64" step="8" min="1" max="1024">
+              </div>
+              <div class="form-group">
+                <label>Pulse Width (s)</label>
+                <input type="number" id="avgPulseWidth" value="0.001" step="0.0001" min="0.000001">
+              </div>
+            </div>
+            <div class="form-group">
+              <label>Dose Rate (Gy/s)</label>
+              <input type="text" id="avgDose" value="1e-6" placeholder="e.g. 1e-6">
+            </div>
+            <button class="btn btn-primary btn-block" id="btnAvg" onclick="captureAveraged()">
+              ▶ Averaged Capture (√N noise reduction)
+            </button>
+          </div>
+
+          <div class="card">
+            <div class="card-title"><span class="icon">📶</span> Multi-Pulse Train</div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>N Pulses</label>
+                <input type="number" id="mpCount" value="20" step="5" min="1" max="1000">
+              </div>
+              <div class="form-group">
+                <label>Rep Rate (Hz)</label>
+                <input type="number" id="mpRepRate" value="100" step="10" min="1">
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>Pulse Width (s)</label>
+                <input type="number" id="mpPulseWidth" value="0.001" step="0.0001" min="0.000001">
+              </div>
+              <div class="form-group">
+                <label>Dose Rate (Gy/s)</label>
+                <input type="text" id="mpDose" value="1e-6" placeholder="e.g. 1e-6">
+              </div>
+            </div>
+            <button class="btn btn-secondary btn-block" id="btnMultiPulse" onclick="captureMultiPulse()">
+              ▶ Capture Pulse Train
+            </button>
+          </div>
+
+          <div class="card">
+            <div class="card-title"><span class="icon">📷</span> Step Response</div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>Dose Rate (Gy/s)</label>
+                <input type="text" id="stepDose" value="1e-6" placeholder="e.g. 1e-6">
+              </div>
+              <div class="form-group">
+                <label>Duration (s)</label>
+                <input type="number" id="stepDuration" value="0.01" step="0.001" min="0.00001">
+              </div>
+            </div>
+            <button class="btn btn-ghost btn-block" onclick="captureStep()">
+              ▶ Capture Step Response
+            </button>
+          </div>
+
+          <div class="card">
+            <div class="card-title"><span class="icon">🌑</span> Dark Trace</div>
+            <button class="btn btn-ghost btn-block" onclick="captureDark()">
+              Capture Dark Noise
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <div class="card">
+            <div class="card-title"><span class="icon">📊</span> Temporal Trace
+              <span class="badge badge-green" id="scopeBadge" style="margin-left:auto;display:none"></span>
+              <button class="btn btn-ghost btn-sm" onclick="downloadScopeCSV()"
+                style="margin-left:8px;padding:5px 10px">⬇ CSV</button>
+            </div>
+            <div class="chart-container">
+              <canvas id="chartScope"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== TAB 4: NOISE ========== -->
+    <section class="tab-panel" id="panel-noise">
+      <div class="grid-sidebar">
+        <div>
+          <div class="card">
+            <div class="card-title"><span class="icon">📊</span> Noise Spectrum Config</div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>f Start (Hz)</label>
+                <input type="number" id="noiseStart" value="1" step="1" min="0.01">
+              </div>
+              <div class="form-group">
+                <label>f Stop (Hz)</label>
+                <input type="number" id="noiseStop" value="1000000" step="100000" min="1">
+              </div>
+            </div>
+            <div class="form-group">
+              <label>Points</label>
+              <input type="number" id="noisePoints" value="200" step="50" min="10">
+            </div>
+            <button class="btn btn-primary btn-block" onclick="runNoiseSpectrum()">
+              ▶ Compute Noise Spectrum
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <div class="card">
+            <div class="card-title"><span class="icon">📊</span> Noise Spectral Density</div>
+            <div class="chart-container">
+              <canvas id="chartNoise"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== TAB 5: EXPERIMENTS ========== -->
+    <section class="tab-panel" id="panel-experiments">
+      <div class="grid-3">
+        <div class="card" style="cursor:pointer" onclick="runExpDarkIV()">
+          <div class="card-title"><span class="icon">🌑</span> Dark IV</div>
+          <p style="color:var(--text-secondary);font-size:0.82rem">
+            Measure IV curve under dark conditions. Extracts dark current.
+          </p>
+        </div>
+        <div class="card" style="cursor:pointer" onclick="runExpLightIV()">
+          <div class="card-title"><span class="icon">💡</span> Light IV</div>
+          <p style="color:var(--text-secondary);font-size:0.82rem">
+            IV curve under X-ray illumination. Extracts sensitivity & CCE.
+          </p>
+        </div>
+        <div class="card" style="cursor:pointer" onclick="runFullCharacterization()">
+          <div class="card-title"><span class="icon">🧪</span> Full Characterization</div>
+          <p style="color:var(--text-secondary);font-size:0.82rem">
+            Complete suite: Dark IV, Light IV, sensitivity, temporal, noise, dose response.
+          </p>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span class="icon">📊</span> Experiment Results</div>
+        <div class="chart-container">
+          <canvas id="chartExp"></canvas>
+        </div>
+      </div>
+      <div class="card" style="margin-top:12px">
+        <div class="card-title"><span class="icon">📝</span> Log</div>
+        <div class="log-area" id="expLog">Experiment log ready…</div>
+      </div>
+    </section>
+
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+
+</html>

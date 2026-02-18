@@ -1,0 +1,7 @@
+spekpy
+numpy
+scipy
+fastapi
+uvicorn[standard]
+pydantic
+pytest
