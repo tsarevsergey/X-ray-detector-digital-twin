@@ -488,6 +488,134 @@ async function runFullCharacterization() {
   } catch (e) { alert('Experiment error: ' + e.message); }
 }
 
+/* ============================================================
+   CHARACTERIZATION (v1.1)
+   ============================================================ */
+async function runCharacterization() {
+  try {
+    setLoading('btnRunChar', true);
+    const energy = parseFloat(document.getElementById('charEnergy').value);
+    const bw = parseFloat(document.getElementById('charBandwidth').value);
+
+    const res = await post('/characterization/run?energy_keV=' + energy + '&bandwidth_Hz=' + bw);
+
+    // --- Chart 1: Signal vs Dose Rate (log-log) ---
+    const ch1 = getChart('chartSignalDose', 'Dose Rate (Gy/s)', 'J_photo (A/cm²)', {
+      scales: {
+        x: { type: 'logarithmic', title: { display: true, text: 'Dose Rate (Gy/s)' } },
+        y: { type: 'logarithmic', title: { display: true, text: 'J_photo (A/cm²)' } },
+      }
+    });
+    // Filter out zeros for log scale
+    const validIdx = res.signal_vs_dose.photocurrent_densities.map((v, i) => v > 0 ? i : -1).filter(i => i >= 0);
+    const doseFiltered = validIdx.map(i => res.signal_vs_dose.dose_rates[i]);
+    const jFiltered = validIdx.map(i => res.signal_vs_dose.photocurrent_densities[i]);
+    plotLine(ch1, doseFiltered, jFiltered,
+      'Photocurrent Density', chartColors.cyan, chartColors.cyanFill);
+
+    // --- Chart 2: NED vs Energy ---
+    const ch2 = getChart('chartNedEnergy', 'Energy (keV)', 'NED (µGy)', {
+      scales: {
+        x: { type: 'linear', title: { display: true, text: 'Energy (keV)' } },
+        y: { type: 'logarithmic', title: { display: true, text: 'NED (µGy)' } },
+      }
+    });
+    plotLine(ch2, res.ned_vs_energy.energies_keV, res.ned_vs_energy.ned_uGy,
+      'NED', chartColors.amber, 'rgba(251,191,36,0.08)');
+
+    // --- Chart 3: DQE vs Dose (log-x, linear-y) ---
+    const ch3 = getChart('chartDqeDose', 'Dose (Gy)', 'DQE', {
+      scales: {
+        x: { type: 'logarithmic', title: { display: true, text: 'Dose (Gy)' } },
+        y: {
+          type: 'linear', min: 0, max: Math.min(1.0, res.dqe_vs_dose.DE * 1.3),
+          title: { display: true, text: 'DQE' }
+        },
+      }
+    });
+    plotLine(ch3, res.dqe_vs_dose.doses_Gy, res.dqe_vs_dose.dqe,
+      'DQE(D)', chartColors.green, chartColors.greenFill);
+    // Add DE asymptote as horizontal reference
+    ch3.data.datasets.push({
+      label: 'DE = ' + res.dqe_vs_dose.DE.toFixed(4),
+      data: res.dqe_vs_dose.doses_Gy.map(() => res.dqe_vs_dose.DE),
+      borderColor: 'rgba(251,113,133,0.5)',
+      borderDash: [6, 4],
+      pointRadius: 0,
+      fill: false,
+    });
+    ch3.update();
+
+    // --- Chart 4: DQE vs Energy ---
+    const ch4 = getChart('chartDqeEnergy', 'Energy (keV)', 'DQE', {
+      scales: {
+        x: { type: 'linear', title: { display: true, text: 'Energy (keV)' } },
+        y: { type: 'linear', min: 0, title: { display: true, text: 'DQE' } },
+      }
+    });
+    plotLine(ch4, res.dqe_vs_energy.energies_keV, res.dqe_vs_energy.dqe,
+      'DQE @ ' + sci(res.dqe_vs_energy.dose_Gy) + ' Gy',
+      chartColors.violet, chartColors.violetFill);
+    // Also plot DE(E) for reference
+    ch4.data.datasets.push({
+      label: 'DE(E)',
+      data: res.dqe_vs_energy.DE_values,
+      borderColor: 'rgba(251,113,133,0.5)',
+      borderDash: [6, 4],
+      pointRadius: 0,
+      fill: false,
+    });
+    ch4.update();
+
+    // --- Chart 5: σ² vs n_photon (DE extraction) ---
+    const ch5 = getChart('chartNoiseDose', 'n_photon (per pixel per frame)', 'σ² (photon equiv.)', {
+      scales: {
+        x: { type: 'logarithmic', title: { display: true, text: 'n_photon (per pixel per frame)' } },
+        y: { type: 'logarithmic', title: { display: true, text: 'σ² (photon equivalent)' } },
+      }
+    });
+    plotLine(ch5, res.detection_efficiency.n_photons, res.detection_efficiency.noise_sq,
+      'σ² measured', chartColors.rose, 'rgba(251,113,133,0.08)');
+    // Add the DE·n_photon fit line
+    const nMin = Math.min(...res.detection_efficiency.n_photons);
+    const nMax = Math.max(...res.detection_efficiency.n_photons);
+    const fitX = [nMin, nMax];
+    const DE = res.detection_efficiency.DE;
+    const darkSq = Math.max(0, res.detection_efficiency.noise_sq[0] - DE * nMin);
+    const fitY = fitX.map(n => DE * n + darkSq);
+    ch5.data.datasets.push({
+      label: 'Fit: slope = DE = ' + DE.toFixed(4),
+      data: fitX.map((x, i) => ({ x: x, y: fitY[i] })),
+      borderColor: chartColors.cyan,
+      borderDash: [6, 4],
+      pointRadius: 0,
+      fill: false,
+    });
+    ch5.update();
+    // --- Summary panel ---
+    const info = res.detector_info;
+    const summaryHtml =
+      '<b>Material:</b> ' + info.material + '<br>' +
+      '<b>Thickness:</b> ' + (info.thickness_cm * 10).toFixed(1) + ' mm<br>' +
+      '<b>Bias:</b> ' + info.bias_voltage_V.toFixed(0) + ' V<br>' +
+      '<b>Energy:</b> ' + info.energy_keV.toFixed(0) + ' keV<br>' +
+      '<hr style="border-color:var(--border-color);margin:8px 0">' +
+      '<b>Sensitivity:</b> ' + res.signal_vs_dose.sensitivity_uC.toFixed(1) + ' µC/(Gy·cm²)<br>' +
+      '<b>Linearity R²:</b> ' + res.signal_vs_dose.r_squared.toFixed(6) + '<br>' +
+      '<b>NED:</b> ' + res.ned.ned_uGy.toFixed(4) + ' µGy<br>' +
+      '<b>DE:</b> ' + (res.detection_efficiency.DE * 100).toFixed(1) + '%<br>' +
+      '<hr style="border-color:var(--border-color);margin:8px 0">' +
+      '<b>DQE @ 1 µGy:</b> ' + (res.dqe_vs_dose.DE / (1 + res.dqe_vs_dose.ned_Gy / 1e-6)).toFixed(4) + '<br>' +
+      '<b>DQE @ 10 µGy:</b> ' + (res.dqe_vs_dose.DE / (1 + res.dqe_vs_dose.ned_Gy / 10e-6)).toFixed(4) + '<br>' +
+      '<b>DQE @ 1 mGy:</b> ' + (res.dqe_vs_dose.DE / (1 + res.dqe_vs_dose.ned_Gy / 1e-3)).toFixed(4) + '<br>';
+
+    document.getElementById('charSummary').innerHTML = summaryHtml;
+    document.getElementById('charSummaryCard').style.display = 'block';
+
+  } catch (e) { alert('Characterization error: ' + e.message); }
+  finally { setLoading('btnRunChar', false); }
+}
+
 /* ---------- log helper ---------- */
 function log(msg) {
   const el = document.getElementById('expLog');

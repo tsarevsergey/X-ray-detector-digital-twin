@@ -515,6 +515,68 @@ def run_full_characterization(dose_rate_Gy_per_s: float = 1e-3) -> Dict[str, Any
     }
 
 
+
+# ------------------------------------------------------------------ #
+#  Characterization endpoints (v1.1)
+# ------------------------------------------------------------------ #
+
+from characterization import DetectorCharacterization
+
+@app.post("/characterization/run", tags=["Characterization"])
+def run_characterization(
+    energy_keV: float = 80.0,
+    bandwidth_Hz: float = 1000.0,
+) -> Dict[str, Any]:
+    """
+    Run the full DQE characterization protocol (Sakhatskyi et al. 2025).
+    Returns signal-vs-dose, NED, DE, and DQE data for plotting.
+    """
+    char = DetectorCharacterization(_detector, _source)
+    r = char.full_characterization(
+        energy_keV=energy_keV,
+        bandwidth_Hz=bandwidth_Hz,
+    )
+
+    return {
+        "detector_info": r.detector_info,
+        "signal_vs_dose": {
+            "dose_rates": r.signal_vs_dose.dose_rates_Gy_per_s.tolist(),
+            "photocurrent_densities": r.signal_vs_dose.photocurrent_densities_A_per_cm2.tolist(),
+            "sensitivity_uC": r.signal_vs_dose.sensitivity_uC_per_Gy_cm2,
+            "r_squared": r.signal_vs_dose.r_squared,
+            "dark_current_A": r.signal_vs_dose.dark_current_A,
+        },
+        "ned": {
+            "ned_Gy": r.ned.ned_Gy,
+            "ned_uGy": r.ned.ned_uGy,
+            "dark_noise_rms_A": r.ned.dark_noise_rms_A,
+        },
+        "ned_vs_energy": {
+            "energies_keV": r.ned_vs_energy.energies_keV.tolist(),
+            "ned_uGy": r.ned_vs_energy.ned_uGy.tolist(),
+            "sensitivities": r.ned_vs_energy.sensitivities_uC_per_Gy_cm2.tolist(),
+        },
+        "detection_efficiency": {
+            "DE": r.detection_efficiency.DE,
+            "n_photons": r.detection_efficiency.n_photons_per_pixel.tolist(),
+            "noise_sq": r.detection_efficiency.noise_squared_photon_equiv.tolist(),
+        },
+        "dqe_vs_dose": {
+            "doses_Gy": r.dqe_vs_dose.doses_Gy.tolist(),
+            "dqe": r.dqe_vs_dose.dqe.tolist(),
+            "DE": r.dqe_vs_dose.DE,
+            "ned_Gy": r.dqe_vs_dose.ned_Gy,
+        },
+        "dqe_vs_energy": {
+            "energies_keV": r.dqe_vs_energy.energies_keV.tolist(),
+            "dqe": r.dqe_vs_energy.dqe.tolist(),
+            "DE_values": r.dqe_vs_energy.DE_values.tolist(),
+            "ned_Gy_values": r.dqe_vs_energy.ned_Gy_values.tolist(),
+            "dose_Gy": r.dqe_vs_energy.dose_Gy,
+        },
+    }
+
+
 # ------------------------------------------------------------------ #
 #  Health check
 # ------------------------------------------------------------------ #
@@ -522,7 +584,7 @@ def run_full_characterization(dose_rate_Gy_per_s: float = 1e-3) -> Dict[str, Any
 @app.get("/health", tags=["System"])
 def health_check() -> Dict[str, str]:
     """Health check endpoint."""
-    return {"status": "ok", "version": "1.0.0"}
+    return {"status": "ok", "version": "1.1.0"}
 
 
 # ------------------------------------------------------------------ #

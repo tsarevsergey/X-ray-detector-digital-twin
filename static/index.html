@@ -27,6 +27,7 @@
     <button class="tab-btn" data-tab="scope">📡 Oscilloscope</button>
     <button class="tab-btn" data-tab="noise">📊 Noise Analysis</button>
     <button class="tab-btn" data-tab="experiments">🧪 Experiments</button>
+    <button class="tab-btn" data-tab="characterization">🎯 Characterization</button>
   </nav>
 
   <!-- =================== MAIN CONTENT =================== -->
@@ -491,6 +492,76 @@
       <div class="card" style="margin-top:12px">
         <div class="card-title"><span class="icon">📝</span> Log</div>
         <div class="log-area" id="expLog">Experiment log ready…</div>
+      </div>
+    </section>
+
+    <!-- ========== TAB 6: CHARACTERIZATION ========== -->
+    <section class="tab-panel" id="panel-characterization">
+      <div class="grid-sidebar">
+        <!-- Left: Controls -->
+        <div>
+          <div class="card">
+            <div class="card-title"><span class="icon">🎯</span> DQE Characterization</div>
+            <p style="color:var(--text-secondary);font-size:0.82rem;margin-bottom:12px">
+              Sakhatskyi et al., Adv. Mater. (2025) — Table 2 protocols
+            </p>
+            <div class="form-row">
+              <div class="form-group">
+                <label>Energy (keV)</label>
+                <input type="text" id="charEnergy" value="80">
+              </div>
+              <div class="form-group">
+                <label>Bandwidth (Hz)</label>
+                <input type="number" id="charBandwidth" value="1000" step="100" min="1">
+              </div>
+            </div>
+            <button class="btn btn-primary btn-block" id="btnRunChar" onclick="runCharacterization()">
+              ▶ Run Full Characterization
+            </button>
+          </div>
+
+          <!-- Summary card -->
+          <div class="card" id="charSummaryCard" style="display:none">
+            <div class="card-title"><span class="icon">📋</span> Results Summary</div>
+            <div id="charSummary"
+              style="font-family:'JetBrains Mono',monospace;font-size:0.78rem;color:var(--text-secondary);line-height:1.7">
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Charts -->
+        <div>
+          <div class="card">
+            <div class="card-title"><span class="icon">📈</span> Signal vs Dose Rate</div>
+            <div class="chart-container">
+              <canvas id="chartSignalDose"></canvas>
+            </div>
+          </div>
+          <div class="card" style="margin-top:12px">
+            <div class="card-title"><span class="icon">📊</span> NED vs Energy</div>
+            <div class="chart-container">
+              <canvas id="chartNedEnergy"></canvas>
+            </div>
+          </div>
+          <div class="card" style="margin-top:12px">
+            <div class="card-title"><span class="icon">🎯</span> DQE vs Dose</div>
+            <div class="chart-container">
+              <canvas id="chartDqeDose"></canvas>
+            </div>
+          </div>
+          <div class="card" style="margin-top:12px">
+            <div class="card-title"><span class="icon">⚡</span> DQE vs Energy</div>
+            <div class="chart-container">
+              <canvas id="chartDqeEnergy"></canvas>
+            </div>
+          </div>
+          <div class="card" style="margin-top:12px">
+            <div class="card-title"><span class="icon">📐</span> σ² vs Dose (DE Extraction)</div>
+            <div class="chart-container">
+              <canvas id="chartNoiseDose"></canvas>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
 
